@@ -1,0 +1,25 @@
+# ✅ Node modules
+node_modules/
+
+# ✅ Build folders (agar tsc se compile karo)
+dist/
+build/
+
+# ✅ Env file (API keys, DB credentials)
+.env
+
+# ✅ System files (macOS)
+.DS_Store
+
+# ✅ Log files
+logs/
+*.log
+
+# ✅ TypeScript cache
+*.tsbuildinfo
+
+# ✅ VSCode workspace settings (optional)
+.vscode/
+
+
+/src/generated/prisma

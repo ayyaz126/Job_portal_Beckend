@@ -1,0 +1,111 @@
+
+
+
+
+import nodemailer from 'nodemailer';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+interface SendEmailOptions {
+  to: string;
+  subject: string;
+  html: string;
+}
+
+const transporter = nodemailer.createTransport({
+  host: process.env.EMAIL_HOST,
+  port: Number(process.env.EMAIL_PORT),
+  secure: false, // Gmail SMTP with STARTTLS uses false
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+export const sendEmail = async ({ to, subject, html }: SendEmailOptions) => {
+  try {
+    const info = await transporter.sendMail({
+      from: `"Job Portal" <${process.env.EMAIL_USER}>`,
+      to,
+      subject,
+      html,
+    });
+
+    console.log('📨 Email sent:', info.messageId);
+  } catch (error) {
+    console.error('❌ Failed to send email:', error);
+    throw new Error('Email sending failed');
+  }
+};
+
+// src/modules/auth/services/forgotPassword.service.ts
+import pool from "../../../adepters/postgres/postgres.adepters";
+import { sendEmail } from "../../../utils/mailer.util"; // <-- apne path ka dhyan dena
+
+export const forgotPasswordService = async (email: string) => {
+  const client = await pool.connect();
+
+  try {
+    // 1️⃣ Check if user exists
+    const userQuery = await client.query(
+      "SELECT id, email FROM users WHERE email = $1",
+      [email]
+    );
+    const user = userQuery.rows[0];
+
+    if (!user) {
+      throw new Error("User with this email not found");
+    }
+
+    // 2️⃣ Generate OTP (6 digits)
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes expiry
+
+    // 3️⃣ Save OTP in password_resets table
+    await client.query(
+      `INSERT INTO password_resets (user_id, otp_code, expires_at)
+       VALUES ($1, $2, $3)`,
+      [user.id, otpCode, expiresAt]
+    );
+
+    // 4️⃣ Send OTP via email
+    await sendEmail({
+      to: user.email,
+      subject: "Your OTP for Password Reset",
+      html: `
+        <h2>Password Reset OTP</h2>
+        <p>Your OTP code is:</p>
+        <h1>${otpCode}</h1>
+        <p>This OTP will expire in 15 minutes.</p>
+      `,
+    });
+
+    return { otp: otpCode }; // Dev/test purpose
+  } catch (error) {
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+
+{
+ "email": "Imran@example.com",
+  "password": "1234567"
+} 
+
+{
+  "otpCode": "261238",
+  "password": "azi1234"
+}
+
+{
+  "otpCode": "920559",
+  "password": "fzi1234"
+}
+
+{
+  "otpCode": "269955",
+  "password": "mub1234"
+}
